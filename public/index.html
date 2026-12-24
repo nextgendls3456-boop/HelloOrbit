@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HelloOrbit: chat with someone new</title>
+<style>
+:root{--bg:#f4f1fa;--card:#fffffff2;--ink:#241f3a;--tea:#5b4bd4;--sun:#ece8fb;--line:#5b4bd42b;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#110f1c;--card:#1d1a2e;--ink:#f3f1ff;--sun:#2e2950;--line:#a99cff30}}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.6 -apple-system,'Segoe UI',Roboto,sans-serif;background:radial-gradient(90% 45% at 50% 0,#8f7cff38,transparent),var(--bg);color:var(--ink);height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 22px}
+h1{font:500 2rem Georgia,serif;letter-spacing:-.02em}
+#on{font-size:.8rem;padding:5px 14px;border:1px solid var(--line);border-radius:99px}
+#log{flex:1;overflow-y:auto;margin:0 12px;padding:20px 14px;display:flex;flex-direction:column;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:28px;box-shadow:0 20px 50px #3b2a9a1f}
+.m{max-width:78%;padding:10px 16px;border-radius:20px 20px 20px 5px;background:var(--sun);white-space:pre-wrap;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:linear-gradient(135deg,#6d5ce7,#4b3bbd);color:#fff;border-radius:20px 20px 5px 20px}
+.n{align-self:center;text-align:center;font-size:.8rem;opacity:.7}
+#log:empty::after{content:"Tap Start chat to meet someone new.";margin:auto;opacity:.65}
+#typing{height:24px;padding:0 24px;font-size:.8rem}
+.bar{display:flex;gap:10px;padding:6px 12px}
+input{flex:1;min-width:0;font:inherit;padding:13px 20px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{font:inherit;font-weight:600;border:0;border-radius:99px;padding:13px 22px;background:var(--sun);color:var(--ink);cursor:pointer}
+#next,#send,#yes{background:linear-gradient(135deg,#6d5ce7,#4b3bbd);color:#fff}
+#next{flex:1}
+button:disabled{opacity:.4}
+:focus-visible{outline:3px solid #8f7cff;outline-offset:2px}
+dialog{margin:auto;border:1px solid var(--line);border-radius:28px;padding:28px;max-width:90%;background:var(--card);color:var(--ink);text-align:center}
+dialog::backdrop{background:#110f1ca8;backdrop-filter:blur(6px)}
+dialog p{margin:10px 0 18px}
+select{flex:1;min-width:0;font:inherit;font-size:.82rem;padding:9px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+</style></head><body>
+<header><h1>HelloOrbit</h1><span id="on"></span></header>
+<div class="bar"><select id="country" aria-label="Your country"></select><select id="want" aria-label="Match with"></select><select id="lang" aria-label="Your language"></select></div>
+<main id="log" aria-live="polite"></main>
+<div id="typing"></div>
+<div class="bar"><button id="next">Start chat</button><button id="rep" disabled>Report</button></div>
+<form class="bar" id="f"><input id="t" maxlength="500" placeholder="Type a message" autocomplete="off" disabled><button id="send" disabled>Send</button></form>
+<dialog id="gate"><h2>Before you start</h2><p>This app is for adults 18+ only. Never share your name, number, photos or OTP codes. Report bad behaviour.</p><button id="yes">I am 18+ and I agree</button></dialog>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $=id=>document.getElementById(id),s=io();let tm,last=0;
+function add(text,c){const d=document.createElement('div');d.className=c;d.textContent=text;$('log').append(d);$('log').scrollTop=1e9}
+function live(v){$('t').disabled=$('send').disabled=$('rep').disabled=!v;$('typing').textContent=''}
+const C='AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PK PL PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VN VU WS YE ZA ZM ZW';
+const L='af ar az be bg bn bs ca cs cy da de el en es et eu fa fi fr ga gl gu ha he hi hr hu hy id is it ja ka kk km kn ko ky lo lt lv mk ml mn mr ms my ne nl no pa pl ps pt ro ru si sk sl so sq sr sv sw ta te tg th tk tl tr uk ur uz vi zh zu';
+function fill(id,codes,type,first){const n=new Intl.DisplayNames(['en'],{type});$(id).add(new Option(first,''));
+  codes.split(' ').map(c=>[n.of(c),c]).sort((a,b)=>a[0].localeCompare(b[0])).forEach(x=>$(id).add(new Option(...x)))}
+fill('country',C,'region','My country');fill('want',C,'region','Match: worldwide');fill('lang',L,'language','My language');
+$('lang').value=L.split(' ').includes(navigator.language.slice(0,2))?navigator.language.slice(0,2):'en';
+const pick=()=>({country:$('country').value,want:$('want').value,lang:$('lang').value});
+$('gate').showModal();$('gate').oncancel=e=>e.preventDefault();$('yes').onclick=()=>$('gate').close();
+$('next').onclick=()=>{live(false);$('log').replaceChildren();s.emit('find',pick())};
+$('rep').onclick=()=>s.emit('report');
+$('f').onsubmit=e=>{e.preventDefault();s.emit('msg',$('t').value);$('t').value=''};
+$('t').oninput=()=>{if(Date.now()-last>2000){last=Date.now();s.emit('typing')}};
+s.on('waiting',()=>add('Looking for someone…','n'));
+s.on('matched',c=>{$('log').replaceChildren();add('You’re connected'+(c?' with someone from '+new Intl.DisplayNames(['en'],{type:'region'}).of(c):'')+'. Say hello!','n');live(true);$('next').textContent='Next person'});
+s.on('msg',m=>{$('typing').textContent='';add(m.original?m.text+'\n('+m.original+')':m.text,m.mine?'m me':'m')});
+s.on('typing',()=>{$('typing').textContent='Typing…';clearTimeout(tm);tm=setTimeout(()=>$('typing').textContent='',2500)});
+s.on('left',()=>{live(false);add('The chat has ended.','n')});
+s.on('note',t=>add(t,'n'));
+s.on('online',n=>$('on').textContent=n+' online');
+s.on('disconnect',()=>{live(false);add('Connection lost.','n')});
+s.on('connect_error',()=>add('Can’t connect right now.','n'));
+</script></body></html>
